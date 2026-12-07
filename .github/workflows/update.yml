@@ -1,0 +1,28 @@
+name: 철강 가격 자동 업데이트
+
+on:
+  schedule:
+    - cron: "0 1 16 * *"   # 매달 16일 오전 10시 (한국시간)
+  workflow_dispatch:        # 버튼으로 바로 실행도 가능
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - run: python steel_price.py
+        env:
+          API_KEY: ${{ secrets.API_KEY }}
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add steel.html
+          git commit -m "철강 가격 자동 업데이트" || echo "변경 없음"
+          git push
