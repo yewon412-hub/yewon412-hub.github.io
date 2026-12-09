@@ -1,4 +1,5 @@
 import os
+import time
 import re
 import requests
 import xml.etree.ElementTree as ET
@@ -45,6 +46,21 @@ def num(t):
 
 
 # ===== 1) 관세청: 수출·수입 물량 (톤) =====
+FAILED = []  # 끝까지 실패한 조회 기록 (페이지에 경고 표시)
+
+
+def fetch_customs(params):
+    """관세청 서버가 느릴 때를 대비해 최대 4번까지 다시 시도"""
+    for attempt in range(1, 5):
+        try:
+            r = requests.get(CUSTOMS_URL, params=params, timeout=90)
+            return list(ET.fromstring(r.content).iter("item"))
+        except Exception as ex:
+            print(f"  재시도 {attempt}/4 ({params['hsSgn']} {params.get('cntyCd', '전체')} {params['strtYymm']}): {ex}")
+            time.sleep(5 * attempt)
+    return None
+
+
 def customs(codes, cnty):
     """월별 {'YYYYMM': [수출톤, 수입톤]}"""
     out = {}
@@ -53,11 +69,10 @@ def customs(codes, cnty):
             params = {"serviceKey": CUSTOMS_KEY, "strtYymm": s, "endYymm": e, "hsSgn": hs}
             if cnty:
                 params["cntyCd"] = cnty
-            try:
-                r = requests.get(CUSTOMS_URL, params=params, timeout=60)
-                rows = list(ET.fromstring(r.content).iter("item"))
-            except Exception as ex:
-                print(f"[관세청 {hs} {cnty or '전체'}] 실패: {ex}")
+            rows = fetch_customs(params)
+            if rows is None:
+                FAILED.append(f"{hs} {cnty or '전체'} {s}~{e}")
+                print(f"[관세청 {hs} {cnty or '전체'} {s}~{e}] 최종 실패")
                 continue
             for it in rows:
                 ym = (it.findtext("year") or "").replace(".", "")
@@ -176,6 +191,12 @@ for label, (kname, prod, total, cn, jp) in results.items():
     <p class="note">생산: KOSIS 한국철강협회 '{kname or '못 찾음'}' · 수출입: 관세청 HS {', '.join(PRODUCTS[label][0])}</p>
   </div>"""
 
+warn = ""
+if FAILED:
+    warn = ('<p style="background:#fdecea;color:#c0392b;padding:10px 14px;border-radius:8px;">'
+            f"⚠️ 관세청 조회 {len(FAILED)}건이 실패해서 일부 수출입 숫자가 실제보다 작을 수 있어요: "
+            + ", ".join(FAILED) + "</p>")
+
 now_kst = datetime.now(timezone(timedelta(hours=9)))
 nav = " ".join(f'<a href="#{l}">{l}</a>' for l in results)
 
@@ -203,6 +224,7 @@ html = f"""<!DOCTYPE html>
 <body>
   <h1>철강 수급 (생산 · 수출입 · 내수)</h1>
   <p class="nav">{nav}</p>
+  {warn}
   <p class="note">단위: 천 톤 · 내수(명목소비 추정) = 생산 + 수입 − 수출 ·
   생산은 철강협회 통계라 관세청보다 1~2개월 늦게 나와요(최근 달은 '-') ·
   HS 코드와 협회 품목 분류가 완전히 같지 않아 추정치예요 · 업데이트: {now_kst:%Y-%m-%d %H:%M} (KST)</p>
