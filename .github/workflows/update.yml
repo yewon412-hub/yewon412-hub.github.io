@@ -2,7 +2,7 @@ name: 월간 수출입데이터 자동 업데이트
 
 on:
   schedule:
-    - cron: "0 1 16 * *"
+    - cron: "0 1 16,23 * *"
   workflow_dispatch:
 
 permissions:
