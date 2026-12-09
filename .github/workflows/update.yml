@@ -11,27 +11,19 @@ permissions:
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install requests
+
       - name: 철강 가격표
         run: python steel_price.py
         env:
           API_KEY: ${{ secrets.API_KEY }}
-      - name: 톡신 필러 미용기기
-        run: python beauty_export.py
+
+      - name: 국내 생산자물가지수
+        run: python steel_ppi.py
         env:
-          API_KEY: ${{ secrets.API_KEY }}
-      - name: 음식료 담배
-        run: python food_export.py
-        env:
-          API_KEY: ${{ secrets.API_KEY }}
-      - run: |
-          git config user.name "github-actions"
-          git config user.email "github-actions@users.noreply.github.com"
-          git add steel.html steel_ppi.html beauty.html beauty_data.csv food.html food_data.csv
-          git commit -m "자동 업데이트" || echo "변경 없음"
-          git push
