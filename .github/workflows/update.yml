@@ -32,6 +32,6 @@ jobs:
       - run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add steel.html beauty.html beauty_data.csv food.html food_data.csv
+          git add steel.html steel_ppi.html beauty.html beauty_data.csv food.html food_data.csv
           git commit -m "자동 업데이트" || echo "변경 없음"
           git push
