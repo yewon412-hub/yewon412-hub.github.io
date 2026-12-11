@@ -20,6 +20,7 @@ SERIES = [
     ("필러",     "330499", "51", "강릉", "강원 강릉시", "파마리서치"),
     ("미용기기", "901890", "11", "강남", "서울 강남구", "클래시스"),
 ]
+AMT_UNIT = 1000  # 이 API는 수출금액을 천 달러 단위로 줘서 달러로 바꿔요
 BENCHMARK = "region_benchmark.csv"   # 10단위 HS로 조회한 기준 데이터 (2024.01~)
 
 # 최근 24개월
@@ -77,7 +78,7 @@ def pick(rows, key):
         for k, v in r.items():
             kl = k.lower()
             if "exp" in kl and ("dlr" in kl or "amt" in kl or "usd" in kl) and "cnt" not in kl:
-                amt += num(v)
+                amt += num(v) * AMT_UNIT
             elif "exp" in kl and "wgt" in kl:
                 wgt += num(v)
     return (amt, wgt) if hit else (0.0, 0.0)
@@ -113,10 +114,7 @@ for item, hs, sido, key, region, co in SERIES:
     b = bench.get((item, region), {})
     d = data[(item, region)]
     overlap = [ym for ym in months if ym in b and d.get(ym, (0, 0))[0] > 0]
-    if item == "미용기기":
-        verdict = "원래 6단위 (비교 불필요)"
-        s10 = s6 = gap = None
-    elif not overlap:
+    if not overlap:
         verdict = "비교할 달 없음"
         s10 = s6 = gap = None
     else:
@@ -124,10 +122,12 @@ for item, hs, sido, key, region, co in SERIES:
         s6 = sum(d[ym][0] for ym in overlap)
         gap = (s6 / s10 - 1) * 100 if s10 else None
         verdict = "✅ 차이 작음" if gap is not None and abs(gap) < 5 else "⚠️ 차이 큼"
+        if item == "미용기기":
+            verdict += " (원래 6단위라 거의 같아야 정상)"
     check_rows += (f"<tr><td>{item}</td><td>{region} ({co})</td><td>{len(overlap)}</td>"
                    f"<td>{'-' if s10 is None else k(s10)}</td><td>{'-' if s6 is None else k(s6)}</td>"
                    f"<td>{'-' if gap is None else f'{gap:+.1f}%'}</td><td>{verdict}</td></tr>")
-    if overlap and item != "미용기기":
+    if overlap:
         rows = ""
         for ym in reversed(overlap):
             a, c = b[ym], d[ym][0]
