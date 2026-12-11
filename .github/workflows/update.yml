@@ -32,6 +32,8 @@ jobs:
         run: python beauty_export.py
       - name: 음식료 담배
         run: python food_export.py
+      - name: 미용의료 지역별
+        run: python region_export.py
       - name: 결과 저장
         run: |
           git config user.name "github-actions"
