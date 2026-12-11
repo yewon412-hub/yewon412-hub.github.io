@@ -1,4 +1,5 @@
 import os
+import re
 import csv
 import time
 import requests
@@ -43,11 +44,11 @@ def num(t):
         return 0.0
 
 
-def fetch(hs, sido, ym):
-    """한 달·한 시도의 시군구별 행 목록 (각 행은 {항목이름: 값})"""
+def fetch(hs, sido, ym, end=None):
+    """한 시도의 시군구별 행 목록 (각 행은 {항목이름: 값}). end를 주면 기간 조회"""
     global shown_fields
-    params = {"serviceKey": API_KEY, "strtYymm": ym, "endYymm": ym, "HsSgn": hs, "sidoCd": sido,
-              "numOfRows": "1000", "pageNo": "1"}
+    params = {"serviceKey": API_KEY, "strtYymm": ym, "endYymm": end or ym, "HsSgn": hs, "sidoCd": sido,
+              "numOfRows": "10000", "pageNo": "1"}
     for attempt in range(1, 5):
         try:
             r = requests.get(URL, params=params, timeout=90)
@@ -84,12 +85,37 @@ def pick(rows, key):
     return (amt, wgt) if hit else (0.0, 0.0)
 
 
+def period_of(row):
+    """행에서 'YYYY.MM' 또는 'YYYYMM' 모양의 기간 값을 찾아 YYYYMM으로"""
+    for v in row.values():
+        mm = re.fullmatch(r"(\d{4})[.\-/]?(\d{2})", v)
+        if mm and 1 <= int(mm.group(2)) <= 12:
+            return mm.group(1) + mm.group(2)
+    return None
+
+
 # ===== 1) 조회 (같은 품목·시도는 한 번만) =====
+# 빠른 방법: 12개월을 한 번에 조회해서 월별로 나눠요. 월별로 안 나뉘어 오면 한 달씩 조회해요.
 cache = {}
+halves = [months[:12], months[12:]]
 for item, hs, sido, key, region, co in SERIES:
-    for ym in months:
-        if (hs, sido, ym) not in cache:
-            cache[(hs, sido, ym)] = fetch(hs, sido, ym)
+    if (hs, sido, months[0]) in cache:
+        continue
+    for half in halves:
+        rows = fetch(hs, sido, half[0], half[-1])
+        by_month = {}
+        for r in rows:
+            p = period_of(r)
+            if p:
+                by_month.setdefault(p, []).append(r)
+        if len(by_month) > 1 or (len(half) == 1 and by_month):
+            print(f"[{hs} 시도{sido} {half[0]}~{half[-1]}] 한 번에 조회 성공 ({len(by_month)}개월)")
+            for ym in half:
+                cache[(hs, sido, ym)] = by_month.get(ym, [])
+        else:
+            print(f"[{hs} 시도{sido} {half[0]}~{half[-1]}] 월별로 안 나뉘어서 한 달씩 조회")
+            for ym in half:
+                cache[(hs, sido, ym)] = fetch(hs, sido, ym)
 
 data = {}  # (품목, 지역) -> {월: (금액USD, 중량kg)}
 for item, hs, sido, key, region, co in SERIES:
