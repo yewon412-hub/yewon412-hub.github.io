@@ -1,8 +1,10 @@
 name: medical-tour
 on:
-  workflow_dispatch:          # 수동 실행 (테스트용)
+  workflow_dispatch:          # 수동 실행
   schedule:
-    - cron: "0 1 20 * *"       # 매월 20일 한국시간 10시
+    - cron: "0 1 20 * *"      # 매월 20일 한국시간 10시
+permissions:
+  contents: write             # 결과 JSON 커밋용
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -12,3 +14,11 @@ jobs:
         with: { python-version: "3.11" }
       - run: pip install requests
       - run: python medical_tour.py
+      - name: Commit data
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add data/medical_tour.json
+          git diff --cached --quiet || git commit -m "의료관광 데이터 업데이트"
+          git pull --rebase
+          git push
