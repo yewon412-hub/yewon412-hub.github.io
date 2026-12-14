@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>외국인 의료관광 소비 모니터</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --sub:#6b7280; --line:#e5e7eb;
+          --up:#d6336c; --down:#1c7ed6; --accent:#7048e8; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
+  .wrap { max-width:1080px; margin:0 auto; padding:32px 20px 60px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .meta { color:var(--sub); font-size:13px; margin-bottom:24px; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; }
+  .kpi .label { font-size:13px; color:var(--sub); }
+  .kpi .value { font-size:24px; font-weight:700; margin:6px 0 4px; }
+  .kpi .delta { font-size:13px; }
+  .up { color:var(--up); } .down { color:var(--down); }
+  h2 { font-size:17px; margin:32px 0 12px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:760px){ .grid2 { grid-template-columns:1fr; } }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { padding:9px 8px; border-bottom:1px solid var(--line); text-align:right; }
+  th:first-child, td:first-child { text-align:left; }
+  th { color:var(--sub); font-weight:600; font-size:12px; }
+  .bar { height:6px; background:#ede9fe; border-radius:3px; margin-top:4px; }
+  .bar > div { height:100%; background:var(--accent); border-radius:3px; }
+  .chart-box { position:relative; height:300px; }
+  .foot { color:var(--sub); font-size:12px; margin-top:28px; line-height:1.6; }
+  #err { color:var(--up); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🏥 외국인 의료관광 소비 모니터</h1>
+  <div class="meta" id="meta">불러오는 중…</div>
+  <div id="err"></div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <h2>📈 월별 의료 소비액 추이</h2>
+  <div class="card"><div class="chart-box"><canvas id="trend"></canvas></div></div>
+
+  <div class="grid2">
+    <div>
+      <h2>💉 진료과목별 소비액</h2>
+      <div class="card"><table id="dept"></table></div>
+    </div>
+    <div>
+      <h2>🌏 국가별 소비액 TOP 10</h2>
+      <div class="card"><table id="nat"></table></div>
+    </div>
+  </div>
+
+  <h2>💆 주요국 진료과목 비중</h2>
+  <div class="card"><table id="natdept"></table></div>
+
+  <div class="foot">
+    출처: 한국관광 데이터랩 의료관광 현황 (신한카드 해외 발급 카드 결제 기준)<br>
+    매월 20일 자동 업데이트 · 소비액 비중은 해당 월 전체 의료 소비액 대비
+  </div>
+</div>
+
+<script>
+const DEPTS = ["피부과", "성형외과", "약국", "대학/종합병원", "치과", "안과", "한의학과"];
+const FOCUS = ["중국", "일본", "미국", "대만", "싱가포르", "홍콩"];
+
+const addM = (ym, n) => { let t = +ym.slice(0,4)*12 + (+ym.slice(4)-1) + n;
+  return `${Math.floor(t/12)}${String(t%12+1).padStart(2,"0")}`; };
+const g = (s, ym, lag) => { const c = s[ym], p = s[addM(ym,-lag)]; return c && p ? (c/p-1)*100 : null; };
+const won = v => { const e = v/1e8; return e >= 10000 ? (e/1e4).toFixed(2)+"조" : e >= 100 ? Math.round(e).toLocaleString()+"억" : e.toFixed(1)+"억"; };
+const cnt = v => v >= 1e4 ? (v/1e4).toFixed(1)+"만" : Math.round(v).toLocaleString();
+const pct = p => p == null ? "-" : `<span class="${p>=0?"up":"down"}">${p>=0?"▲":"▼"}${Math.abs(p).toFixed(1)}%</span>`;
+const label = ym => `${ym.slice(2,4)}.${ym.slice(4)}`;
+
+fetch("data/medical_tour.json?v=" + Date.now()).then(r => r.json()).then(d => {
+  const ym = d.base_ym, ta = d.total_amt, tc = d.total_cnt;
+  document.getElementById("meta").textContent =
+    `기준월 ${ym.slice(0,4)}년 ${+ym.slice(4)}월 · 업데이트 ${d.updated_at}`;
+
+  const per = {}; for (const k in ta) if (tc[k]) per[k] = ta[k]/tc[k];
+  const skin = (d.dept_amt["피부과"] || {});
+  const kpis = [
+    ["의료 소비액", won(ta[ym])+"원", g(ta,ym,12), g(ta,ym,1)],
+    ["의료 소비건수", cnt(tc[ym])+"건", g(tc,ym,12), g(tc,ym,1)],
+    ["건당 결제액", (per[ym]/1e4).toFixed(1)+"만원", g(per,ym,12), g(per,ym,1)],
+    ["피부과 소비액", won(skin[ym]||0)+"원", g(skin,ym,12), g(skin,ym,1)],
+  ];
+  document.getElementById("kpis").innerHTML = kpis.map(([l,v,y,m]) =>
+    `<div class="card kpi"><div class="label">${l}</div><div class="value">${v}</div>
+     <div class="delta">YoY ${pct(y)} · MoM ${pct(m)}</div></div>`).join("");
+
+  // 추이 차트 (최근 13개월)
+  const months = Object.keys(ta).sort().filter(k => k <= ym).slice(-13);
+  new Chart(document.getElementById("trend"), {
+    data: { labels: months.map(label), datasets: [
+      { type:"bar", label:"의료 소비액(억원)", data: months.map(k => ta[k]/1e8),
+        backgroundColor:"#c4b5fd", yAxisID:"y" },
+      { type:"line", label:"피부과 비중(%)", data: months.map(k => skin[k] ? skin[k]/ta[k]*100 : null),
+        borderColor:"#7048e8", backgroundColor:"#7048e8", tension:.3, yAxisID:"y1" } ]},
+    options: { maintainAspectRatio:false, interaction:{mode:"index", intersect:false},
+      scales: { y:{ beginAtZero:true, title:{display:true,text:"억원"} },
+                y1:{ position:"right", grid:{drawOnChartArea:false}, title:{display:true,text:"%"} } } }
+  });
+
+  // 진료과목
+  const prev = addM(ym,-12);
+  const rows = DEPTS.filter(dp => (d.dept_amt[dp]||{})[ym]).map(dp => {
+    const s = d.dept_amt[dp], share = s[ym]/ta[ym]*100;
+    const pp = s[prev] && ta[prev] ? share - s[prev]/ta[prev]*100 : null;
+    return `<tr><td>${dp}<div class="bar"><div style="width:${share}%"></div></div></td>
+      <td>${won(s[ym])}</td><td>${share.toFixed(1)}%</td>
+      <td>${pp==null?"-":(pp>=0?"+":"")+pp.toFixed(1)+"%p"}</td><td>${pct(g(s,ym,12))}</td></tr>`;
+  });
+  document.getElementById("dept").innerHTML =
+    `<tr><th>진료과목</th><th>소비액</th><th>비중</th><th>비중변화</th><th>YoY</th></tr>` + rows.join("");
+
+  // 국가
+  const ranked = Object.entries(d.nat_amt).filter(([,s]) => s[ym]).sort((a,b) => b[1][ym]-a[1][ym]).slice(0,10);
+  document.getElementById("nat").innerHTML =
+    `<tr><th>국가</th><th>소비액</th><th>비중</th><th>YoY</th></tr>` +
+    ranked.map(([nm,s],i) => `<tr><td>${i+1}. ${nm}</td><td>${won(s[ym])}</td>
+      <td>${(s[ym]/ta[ym]*100).toFixed(1)}%</td><td>${pct(g(s,ym,12))}</td></tr>`).join("");
+
+  // 국가 × 진료과목
+  const cols = ["피부과","성형외과","약국","대학/종합병원"];
+  document.getElementById("natdept").innerHTML =
+    `<tr><th>국가</th>${cols.map(c=>`<th>${c}</th>`).join("")}</tr>` +
+    FOCUS.filter(n => d.nat_dept[n]).map(n =>
+      `<tr><td>${n}</td>${cols.map(c => `<td>${(d.nat_dept[n][c]||0).toFixed(1)}%</td>`).join("")}</tr>`).join("");
+}).catch(e => {
+  document.getElementById("meta").textContent = "";
+  document.getElementById("err").textContent = "데이터를 불러오지 못했습니다: " + e;
+});
+</script>
+</body>
+</html>
