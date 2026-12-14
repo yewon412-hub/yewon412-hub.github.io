@@ -2,7 +2,7 @@ name: medical-tour
 on:
   workflow_dispatch:          # 수동 실행 (테스트용)
   schedule:
-    - cron: "0 1 * * *"       # 매일 한국시간 10시 (월 1회 갱신이라 새 달 반영 확인용)
+    - cron: "0 1 20 * *"       # 매월 20일 한국시간 10시
 jobs:
   run:
     runs-on: ubuntu-latest
