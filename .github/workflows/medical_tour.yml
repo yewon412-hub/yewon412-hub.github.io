@@ -1,0 +1,14 @@
+name: medical-tour
+on:
+  workflow_dispatch:          # 수동 실행 (테스트용)
+  schedule:
+    - cron: "0 1 * * *"       # 매일 한국시간 10시 (월 1회 갱신이라 새 달 반영 확인용)
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install requests
+      - run: python medical_tour.py
