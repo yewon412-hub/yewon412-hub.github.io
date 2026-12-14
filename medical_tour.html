@@ -99,9 +99,10 @@ fetch("data/medical_tour.json?v=" + Date.now()).then(r => r.json()).then(d => {
   new Chart(document.getElementById("trend"), {
     data: { labels: months.map(label), datasets: [
       { type:"bar", label:"의료 소비액(억원)", data: months.map(k => ta[k]/1e8),
-        backgroundColor:"#c4b5fd", yAxisID:"y" },
+        backgroundColor:"#c4b5fd", yAxisID:"y", order:2 },
       { type:"line", label:"피부과 비중(%)", data: months.map(k => skin[k] ? skin[k]/ta[k]*100 : null),
-        borderColor:"#7048e8", backgroundColor:"#7048e8", tension:.3, yAxisID:"y1" } ]},
+        borderColor:"#7048e8", backgroundColor:"#7048e8", tension:.3, yAxisID:"y1", order:1,
+        borderWidth:2.5, pointRadius:4, pointBackgroundColor:"#fff", pointBorderWidth:2 } ]},
     options: { maintainAspectRatio:false, interaction:{mode:"index", intersect:false},
       scales: { y:{ beginAtZero:true, title:{display:true,text:"억원"} },
                 y1:{ position:"right", grid:{drawOnChartArea:false}, title:{display:true,text:"%"} } } }
