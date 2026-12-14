@@ -16,9 +16,11 @@ import json
 import os
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 import requests
+
+KST = timezone(timedelta(hours=9))  # GitHub 서버는 UTC라 한국 시간으로 고정
 
 URL = "https://datalab.visitkorea.or.kr/visualize/getTempleteData.do"
 HEADERS = {
@@ -69,7 +71,7 @@ def add_months(ym, n):
 
 
 def collect(target_ym=None):
-    end = target_ym or datetime.now().strftime("%Y%m")
+    end = target_ym or datetime.now(KST).strftime("%Y%m")
     start = add_months(end, -13)
 
     # 전체 (천원 / 건)
@@ -218,7 +220,7 @@ def save_json(d, text, path="data/medical_tour.json"):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     out = dict(d)
     out["report"] = text
-    out["updated_at"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+    out["updated_at"] = datetime.now(KST).strftime("%Y-%m-%d %H:%M")
     with open(path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
 
