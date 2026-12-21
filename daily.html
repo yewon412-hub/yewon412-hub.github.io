@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>데일리 원자재 가격·뉴스</title>
+<style>
+  body { font-family: "Malgun Gothic", sans-serif; background:#f4f1ec; color:#333;
+         max-width:1100px; margin:40px auto; padding:0 20px; }
+  h1 { color:#2f5d50; }
+  h2 { color:#2f5d50; font-size:18px; margin-top:32px; }
+  .card { background:white; padding:20px; border-radius:12px; margin-bottom:20px;
+          box-shadow:0 2px 8px rgba(0,0,0,0.08); }
+  .bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+  select, button { font-family:inherit; font-size:14px; padding:6px 12px; border-radius:8px;
+                   border:1px solid #ccc; background:white; cursor:pointer; }
+  button { background:#2f5d50; color:white; border:none; }
+  pre { white-space:pre-wrap; word-break:break-word; font-family:inherit; font-size:14px;
+        line-height:1.6; margin:0; }
+  .wrap { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; background:white; }
+  th, td { padding:8px 10px; text-align:right; border-bottom:1px solid #eee; white-space:nowrap; font-size:13px; }
+  th { background:#2f5d50; color:white; }
+  td:first-child, th:first-child { text-align:left; }
+  .up { color:#c0392b; } .down { color:#2c6fbb; }
+  .note { font-size:13px; color:#777; margin-top:12px; }
+  .tabs a { margin-right:14px; }
+</style></head>
+<body>
+  <p class="tabs"><a href="daily.html"><b>데일리</b></a><a href="weekly.html">위클리</a><a href="monthly.html">먼슬리</a></p>
+  <h1>데일리 원자재 가격 · 뉴스</h1>
+
+  <div class="card">
+    <div class="bar">
+      <select id="date"></select>
+      <button id="copy">복사</button>
+    </div>
+    <pre id="report">불러오는 중…</pre>
+  </div>
+
+  <h2>가격 추이</h2>
+  <div class="card wrap"><table id="hist"></table></div>
+
+  <p class="note">가격: 중국 열연·탄산리튬·수산화리튬 Sina 선물, 스포듀민 CME, 그 외 Trading Economics ·
+  열연 스프레드 = 중국 열연÷1.13÷USDCNY − (철광석×1.6 + 원료탄×0.7), 리튬 스프레드 = 탄산리튬÷1.13÷USDCNY − 스포듀민×8</p>
+  <p><a href="index.html">← 홈으로</a></p>
+
+<script src="report_common.js"></script>
+<script>
+const ORDER = ["열연 스프레드","중국 열연","철광석","원료탄","리튬 스프레드","탄산리튬","수산화리튬","스포듀민",
+               "금","은","구리","니켈","아연","알루미늄","유가","팜오일","JKM","EU Gas","US Gas"];
+
+function parsePrices(txt) {
+  const out = {};
+  const re = /([A-Za-z가-힣 ]+?):\s*([\d,]+(?:\.\d+)?)\s*\(([+-]?\d+(?:\.\d+)?)%\)/g;
+  let m;
+  while ((m = re.exec(txt))) out[m[1].trim()] = { v: m[2], p: parseFloat(m[3]) };
+  return out;
+}
+
+(async () => {
+  const dates = JSON.parse(await getText("data/daily/index.json"));
+  const sel = document.getElementById("date");
+  const pre = document.getElementById("report");
+  dates.forEach(d => sel.add(new Option(d, d)));
+  const texts = {};
+  await Promise.all(dates.map(async d => (texts[d] = await getText("data/daily/" + d + ".txt"))));
+  const show = () => (pre.textContent = texts[sel.value].trim());
+  sel.addEventListener("change", show);
+  show();
+  addCopy(document.getElementById("copy"), pre);
+
+  // 가격 추이 표: 리포트 글에서 "이름: 값 (±%)"를 읽어 날짜별로 정리
+  const parsed = dates.map(d => parsePrices(texts[d].split("Daily News")[0]));
+  const t = document.getElementById("hist");
+  const hr = t.insertRow();
+  ["품목", ...dates].forEach(h => { const th = document.createElement("th"); th.textContent = h; hr.appendChild(th); });
+  ORDER.forEach(name => {
+    if (!parsed.some(p => p[name])) return;
+    const tr = t.insertRow();
+    tr.insertCell().textContent = name;
+    parsed.forEach(p => {
+      const c = tr.insertCell();
+      if (!p[name]) { c.textContent = "-"; return; }
+      c.textContent = p[name].v + " (" + sgn(p[name].p) + ")";
+      if (p[name].p >= 3) c.className = "up";
+      if (p[name].p <= -3) c.className = "down";
+    });
+  });
+})().catch(e => (document.getElementById("report").textContent = e.message));
+</script>
+</body></html>

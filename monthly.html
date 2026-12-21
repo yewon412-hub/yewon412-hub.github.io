@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>먼슬리 철강 생산·수출</title>
+<style>
+  body { font-family: "Malgun Gothic", sans-serif; background:#f4f1ec; color:#333;
+         max-width:1100px; margin:40px auto; padding:0 20px; }
+  h1 { color:#2f5d50; }
+  h2 { color:#2f5d50; font-size:18px; margin-top:32px; }
+  .card { background:white; padding:20px; border-radius:12px; margin-bottom:20px;
+          box-shadow:0 2px 8px rgba(0,0,0,0.08); }
+  .bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+  select, button { font-family:inherit; font-size:14px; padding:6px 12px; border-radius:8px;
+                   border:1px solid #ccc; background:white; cursor:pointer; }
+  button { background:#2f5d50; color:white; border:none; }
+  pre { white-space:pre-wrap; word-break:break-word; font-family:inherit; font-size:14px;
+        line-height:1.6; margin:0; }
+  .wrap { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; background:white; }
+  th, td { padding:8px 10px; text-align:right; border-bottom:1px solid #eee; white-space:nowrap; font-size:13px; }
+  th { background:#2f5d50; color:white; }
+  td:first-child, th:first-child { text-align:left; }
+  .up { color:#c0392b; } .down { color:#2c6fbb; }
+  .note { font-size:13px; color:#777; margin-top:12px; }
+  .tabs a { margin-right:14px; }
+</style></head>
+<body>
+  <p class="tabs"><a href="daily.html">데일리</a><a href="weekly.html">위클리</a><a href="monthly.html"><b>먼슬리</b></a></p>
+  <h1>먼슬리 철강 생산 · 수출</h1>
+
+  <h2>한국 철강 생산량</h2>
+  <div class="card"><pre id="prod">불러오는 중…</pre></div>
+
+  <h2>한국 품목별 수출 (월간)</h2>
+  <div class="card">
+    <div class="bar"><select id="month"></select><button id="copy">복사</button></div>
+    <pre id="exp">불러오는 중…</pre>
+  </div>
+
+  <h2>철강제품 월간 수출 (확정치, 금액·중량)</h2>
+  <div class="card wrap"><table id="hist"></table></div>
+
+  <p class="note">생산: 세계철강협회(worldsteel) 월간 조강 · 수출: 관세청 수출입무역통계(수출입 실적 성질별 "철강제품", 10일 단위 잠정치와 같은 기준) ·
+  단가 = 금액 ÷ 중량</p>
+  <p><a href="index.html">← 홈으로</a></p>
+
+<script src="report_common.js"></script>
+<script>
+(async () => {
+  const block = await getText("data/steel_block.txt");
+  const line = block.split("\n").find(l => /국내 .*생산량/.test(l));
+  document.getElementById("prod").textContent = line ? line.trim() : "아직 없음";
+
+  const rows = await getCsv("data/export_10day.csv");
+  const idx = {};
+  rows.forEach(r => (idx[key(r)] = r));
+  const full = rows.filter(r => slot(r) === 2).reverse();
+  const sel = document.getElementById("month");
+  const pre = document.getElementById("exp");
+  full.forEach((r, i) => sel.add(new Option(r["월"].slice(0, 4) + "." + r["월"].slice(4), i)));
+  const show = () => (pre.textContent = exportText(idx, full[sel.value]));
+  sel.addEventListener("change", show);
+  show();
+  addCopy(document.getElementById("copy"), pre);
+
+  const m = await getCsv("data/export_steel_monthly.csv");
+  const mi = {};
+  m.forEach(r => (mi[r["월"]] = r));
+  const t = document.getElementById("hist");
+  const hr = t.insertRow();
+  ["월", "금액(백만달러)", "YoY", "중량(천톤)", "YoY", "단가($/톤)", "YoY"].forEach(h => {
+    const th = document.createElement("th"); th.textContent = h; hr.appendChild(th);
+  });
+  [...m].reverse().forEach(r => {
+    const y = mi[prevMonth(r["월"], 12)];
+    const amt = +r["금액_천달러"], wt = +r["중량_톤"], up = amt * 1000 / wt;
+    const yup = y ? (+y["금액_천달러"] * 1000) / +y["중량_톤"] : null;
+    const tr = t.insertRow();
+    const cells = [
+      r["월"].slice(0, 4) + "." + r["월"].slice(4),
+      comma(amt / 1000), y ? pct(amt, +y["금액_천달러"]) : null,
+      comma(wt / 1000), y ? pct(wt, +y["중량_톤"]) : null,
+      comma(up), y ? pct(up, yup) : null,
+    ];
+    cells.forEach((v, i) => {
+      const c = tr.insertCell();
+      if ([2, 4, 6].includes(i)) {
+        c.textContent = sgn(v);
+        if (v > 0) c.className = "up"; else if (v < 0) c.className = "down";
+      } else c.textContent = v;
+    });
+  });
+})().catch(e => (document.getElementById("prod").textContent = e.message));
+</script>
+</body></html>
