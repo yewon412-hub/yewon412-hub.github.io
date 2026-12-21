@@ -49,7 +49,7 @@ const ORDER = ["열연 스프레드","중국 열연","철광석","원료탄","�
 
 function parsePrices(txt) {
   const out = {};
-  const re = /([A-Za-z가-힣 ]+?):\s*([\d,]+(?:\.\d+)?)\s*\(([+-]?\d+(?:\.\d+)?)%\)/g;
+  const re = /(?:^|\/|•)\s*([A-Za-z가-힣][A-Za-z가-힣 ]*?):?\s+([\d,]+(?:\.\d+)?)\s*\(([+-]?\d+(?:\.\d+)?)%\)/gm;
   let m;
   while ((m = re.exec(txt))) out[m[1].trim()] = { v: m[2], p: parseFloat(m[3]) };
   return out;
@@ -68,7 +68,7 @@ function parsePrices(txt) {
   addCopy(document.getElementById("copy"), pre);
 
   // 가격 추이 표: 리포트 글에서 "이름: 값 (±%)"를 읽어 날짜별로 정리
-  const parsed = dates.map(d => parsePrices(texts[d].split("Daily News")[0]));
+  const parsed = dates.map(d => parsePrices(texts[d].split(/Daily News|DAILY NEWS/)[0]));
   const t = document.getElementById("hist");
   const hr = t.insertRow();
   ["품목", ...dates].forEach(h => { const th = document.createElement("th"); th.textContent = h; hr.appendChild(th); });
