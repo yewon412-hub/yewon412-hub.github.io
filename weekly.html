@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>위클리 철강 수치·10일 수출</title>
+<style>
+  body { font-family: "Malgun Gothic", sans-serif; background:#f4f1ec; color:#333;
+         max-width:1100px; margin:40px auto; padding:0 20px; }
+  h1 { color:#2f5d50; }
+  h2 { color:#2f5d50; font-size:18px; margin-top:32px; }
+  .card { background:white; padding:20px; border-radius:12px; margin-bottom:20px;
+          box-shadow:0 2px 8px rgba(0,0,0,0.08); }
+  .bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+  select, button { font-family:inherit; font-size:14px; padding:6px 12px; border-radius:8px;
+                   border:1px solid #ccc; background:white; cursor:pointer; }
+  button { background:#2f5d50; color:white; border:none; }
+  pre { white-space:pre-wrap; word-break:break-word; font-family:inherit; font-size:14px;
+        line-height:1.6; margin:0; }
+  .wrap { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; background:white; }
+  th, td { padding:8px 10px; text-align:right; border-bottom:1px solid #eee; white-space:nowrap; font-size:13px; }
+  th { background:#2f5d50; color:white; }
+  td:first-child, th:first-child, td:nth-child(2), th:nth-child(2) { text-align:left; }
+  .up { color:#c0392b; } .down { color:#2c6fbb; }
+  .note { font-size:13px; color:#777; margin-top:12px; }
+  .tabs a { margin-right:14px; }
+</style></head>
+<body>
+  <p class="tabs"><a href="daily.html">데일리</a><a href="weekly.html"><b>위클리</b></a><a href="monthly.html">먼슬리</a></p>
+  <h1>위클리 철강 수치 · 10일 수출</h1>
+
+  <h2>중국·한국 철강 수치</h2>
+  <div class="card">
+    <div class="bar"><button id="copy1">복사</button></div>
+    <pre id="steel">불러오는 중…</pre>
+  </div>
+
+  <h2>한국 품목별 수출 (10일 단위)</h2>
+  <div class="card">
+    <div class="bar"><select id="period"></select><button id="copy2">복사</button></div>
+    <pre id="exp">불러오는 중…</pre>
+  </div>
+
+  <h2>철강제품 10일 단위 수출 추이</h2>
+  <div class="card wrap"><table id="hist"></table></div>
+
+  <p class="note">중국: 중국철강협회(CISA) 旬报 · 한국 수출: 관세청 수출입무역통계 10일 단위 잠정치(당월만 잠정치, 지난 달은 확정치로 현행화) ·
+  YoY = 작년 같은 구간, MoM = 전월 같은 구간 · 국내 철강 가격: 스틸데일리(매주 금요일 수기 입력)</p>
+  <p><a href="index.html">← 홈으로</a></p>
+
+<script src="report_common.js"></script>
+<script>
+(async () => {
+  const steel = document.getElementById("steel");
+  steel.textContent = (await getText("data/steel_block.txt")).trim();
+  addCopy(document.getElementById("copy1"), steel);
+
+  const rows = await getCsv("data/export_10day.csv");
+  const idx = {};
+  rows.forEach(r => (idx[key(r)] = r));
+  const sel = document.getElementById("period");
+  const pre = document.getElementById("exp");
+  [...rows].reverse().forEach((r, i) => sel.add(new Option(r["월"].slice(0, 4) + "." + r["월"].slice(4) + " " + r["기간"], i)));
+  const rev = [...rows].reverse();
+  const show = () => (pre.textContent = exportText(idx, rev[sel.value]));
+  sel.addEventListener("change", show);
+  show();
+  addCopy(document.getElementById("copy2"), pre);
+
+  const t = document.getElementById("hist");
+  const hr = t.insertRow();
+  ["월", "기간", "철강제품(백만달러)", "YoY", "MoM", "전체 수출(백만달러)", "전체 YoY"].forEach(h => {
+    const th = document.createElement("th"); th.textContent = h; hr.appendChild(th);
+  });
+  rev.slice(0, 36).forEach(r => {
+    const yo = idx[prevMonth(r["월"], 12) + "-" + slot(r)];
+    const mo = idx[prevMonth(r["월"], 1) + "-" + slot(r)];
+    const tr = t.insertRow();
+    const cells = [
+      r["월"].slice(0, 4) + "." + r["월"].slice(4), r["기간"], comma(+r["철강제품"] / 1000),
+      yo ? pct(+r["철강제품"], +yo["철강제품"]) : null, mo ? pct(+r["철강제품"], +mo["철강제품"]) : null,
+      comma(+r["전체"] / 1000), yo ? pct(+r["전체"], +yo["전체"]) : null,
+    ];
+    cells.forEach((v, i) => {
+      const c = tr.insertCell();
+      if ([3, 4, 6].includes(i)) {
+        c.textContent = sgn(v);
+        if (v > 0) c.className = "up"; else if (v < 0) c.className = "down";
+      } else c.textContent = v;
+    });
+  });
+})().catch(e => (document.getElementById("steel").textContent = e.message));
+</script>
+</body></html>
