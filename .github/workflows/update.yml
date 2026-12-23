@@ -2,7 +2,7 @@ name: 월간 수출입데이터 자동 업데이트
 
 on:
   schedule:
-    - cron: "0 1 16,23 * *"
+    - cron: "0 1 16,17,23,24 * *"
   workflow_dispatch:
 
 permissions:
@@ -22,22 +22,37 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install requests
+      - name: 공공데이터포털 연결 확인
+        id: check
+        run: |
+          if curl -s -m 20 -o /dev/null https://apis.data.go.kr/1220000/nitemtrade/getNitemtradeList; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+            echo "공공데이터포털 연결 정상"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::이 GitHub 서버에서는 공공데이터포털(관세청) 연결이 막혔어요. 관세청 페이지는 건너뛰어요. Re-run 하면 다른 서버가 배정돼요."
+          fi
       - name: 철강 가격표
+        if: steps.check.outputs.ok == 'true'
         run: python steel_price.py
         continue-on-error: true
       - name: 국내 생산자물가지수
         run: python steel_ppi.py
         continue-on-error: true
       - name: 철강 수급
+        if: steps.check.outputs.ok == 'true'
         run: python steel_supply.py
         continue-on-error: true
       - name: 톡신 필러 미용기기
+        if: steps.check.outputs.ok == 'true'
         run: python beauty_export.py
         continue-on-error: true
       - name: 음식료 담배
+        if: steps.check.outputs.ok == 'true'
         run: python food_export.py
         continue-on-error: true
       - name: 미용의료 지역별
+        if: steps.check.outputs.ok == 'true'
         run: python region_export.py
         continue-on-error: true
       - name: 결과 저장
@@ -48,3 +63,8 @@ jobs:
           git commit -m "자동 업데이트" || echo "변경 없음"
           git pull --rebase
           git push
+      - name: 연결이 막혔으면 실패로 표시 (알림 메일용)
+        if: steps.check.outputs.ok != 'true'
+        run: |
+          echo "공공데이터포털 연결이 막혀서 관세청 페이지는 이번에 업데이트하지 못했어요. Re-run all jobs를 눌러 주세요."
+          exit 1
