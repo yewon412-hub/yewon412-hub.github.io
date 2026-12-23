@@ -11,7 +11,7 @@ permissions:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       API_KEY: ${{ secrets.API_KEY }}
       ECOS_KEY: ${{ secrets.ECOS_KEY }}
@@ -24,16 +24,22 @@ jobs:
       - run: pip install requests
       - name: 철강 가격표
         run: python steel_price.py
+        continue-on-error: true
       - name: 국내 생산자물가지수
         run: python steel_ppi.py
+        continue-on-error: true
       - name: 철강 수급
         run: python steel_supply.py
+        continue-on-error: true
       - name: 톡신 필러 미용기기
         run: python beauty_export.py
+        continue-on-error: true
       - name: 음식료 담배
         run: python food_export.py
+        continue-on-error: true
       - name: 미용의료 지역별
         run: python region_export.py
+        continue-on-error: true
       - name: 결과 저장
         run: |
           git config user.name "github-actions"
