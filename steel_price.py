@@ -1,4 +1,5 @@
 import os
+import time
 import requests
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
@@ -34,7 +35,17 @@ def fetch(codes):
         params = {"serviceKey": API_KEY, "strtYymm": START, "endYymm": END, "hsSgn": hs}
         if COUNTRY:
             params["cntyCd"] = COUNTRY
-        r = requests.get(URL, params=params, timeout=60)
+        r = None
+        for attempt in range(1, 5):  # 관세청 서버가 느리거나 연결이 끊기면 다시 시도
+            try:
+                r = requests.get(URL, params=params, timeout=90)
+                break
+            except Exception as ex:
+                print(f"  재시도 {attempt}/4 ({hs}): {ex}")
+                time.sleep(5 * attempt)
+        if r is None:
+            print(f"[{hs}] 최종 실패 - 이 코드는 건너뛰어요")
+            continue
         rows = list(ET.fromstring(r.content).iter("item"))
         if not rows:
             print(f"[{hs}] 데이터 없음. 응답 내용:", r.text[:300])
